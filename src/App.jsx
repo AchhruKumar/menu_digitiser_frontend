@@ -1,0 +1,1134 @@
+import React, { useState, useEffect, useRef } from 'react';
+import { 
+  Upload, Sparkles, Moon, Sun, Trash2, Edit3, Save, 
+  ExternalLink, Download, FileJson, FileSpreadsheet, Plus, 
+  ChevronRight, ChevronDown, Check, Info, ZoomIn, ZoomOut, 
+  RefreshCw, Settings, Eye, ArrowLeft, ArrowUp, ArrowDown, HelpCircle
+} from 'lucide-react';
+import confetti from 'canvas-confetti';
+
+const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5001/api';
+const ASSET_BASE = API_BASE.replace('/api', '');
+
+export default function App() {
+  // Theme State
+  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
+  
+  // App Navigation & Loading
+  const [currentView, setCurrentView] = useState('dashboard'); // dashboard, editor
+  const [isDigitizing, setIsDigitizing] = useState(false);
+  const [digitizingStatus, setDigitizingStatus] = useState('Extracting content...');
+  
+  // Data State
+  const [menus, setMenus] = useState([]);
+  const [activeMenu, setActiveMenu] = useState(null);
+  const [editorTab, setEditorTab] = useState('edit'); // edit, customer-view
+  
+  // Settings & Fallbacks
+  const [geminiKey, setGeminiKey] = useState(localStorage.getItem('gemini_key') || '');
+  const [showSettings, setShowSettings] = useState(false);
+  
+  // Toast Notification
+  const [toast, setToast] = useState(null);
+  
+  // Editor Utilities
+  const [zoom, setZoom] = useState(1);
+  const [isDraggingImage, setIsDraggingImage] = useState(false);
+  const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
+  const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
+  const imageRef = useRef(null);
+  
+  // Modal for modifying item options/modifiers
+  const [modifierItem, setModifierItem] = useState(null);
+  const [showExportModal, setShowExportModal] = useState(false);
+
+  // Search/Filters for customer view
+  const [customerSearch, setCustomerSearch] = useState('');
+  const [customerDietFilter, setCustomerDietFilter] = useState('');
+
+  // Toast Helper
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type });
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  // Initialize Theme
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    localStorage.setItem('theme', theme);
+  }, [theme]);
+
+  // Fetch all menus
+  const fetchMenus = async () => {
+    try {
+      const res = await fetch(`${API_BASE}/menus`);
+      if (res.ok) {
+        const data = await res.json();
+        setMenus(data);
+      }
+    } catch (err) {
+      console.error('Error fetching menus:', err);
+      showToast('Could not connect to backend server. Make sure the backend is running.', 'error');
+    }
+  };
+
+  useEffect(() => {
+    fetchMenus();
+    
+    // Deep-linking query parameter routing for QR scans
+    const params = new URLSearchParams(window.location.search);
+    const menuIdParam = params.get('menuId');
+    if (menuIdParam) {
+      const menuId = parseInt(menuIdParam);
+      if (!isNaN(menuId)) {
+        openMenu(menuId, 'preview');
+      }
+    }
+  }, []);
+
+  const toggleTheme = () => {
+    setTheme(prev => prev === 'light' ? 'dark' : 'light');
+  };
+
+  // Drag & drop file handlers
+  const handleDragOver = (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.add('dragging');
+  };
+
+  const handleDragLeave = (e) => {
+    e.currentTarget.classList.remove('dragging');
+  };
+
+  const handleDrop = async (e) => {
+    e.preventDefault();
+    e.currentTarget.classList.remove('dragging');
+    const files = e.dataTransfer.files;
+    if (files.length > 0) {
+      await uploadMenuImage(files[0]);
+    }
+  };
+
+  const handleFileChange = async (e) => {
+    const files = e.target.files;
+    if (files.length > 0) {
+      await uploadMenuImage(files[0]);
+    }
+  };
+
+  const uploadMenuImage = async (file) => {
+    const formData = new FormData();
+    formData.append('menuImage', file);
+
+    setIsDigitizing(true);
+    setDigitizingStatus('Extracting content with Gemini...');
+
+    // Progress simulations for nicer UI UX
+    const steps = [
+      'Reading details from image...',
+      'Recognizing menu categories...',
+      'Extracting dishes and pricing structures...',
+      'Detecting item customization modifiers...',
+      'Saving structural entries in Postgres database...',
+      'Completing transaction...'
+    ];
+    
+    let stepIndex = 0;
+    const progressInterval = setInterval(() => {
+      if (stepIndex < steps.length) {
+        setDigitizingStatus(steps[stepIndex]);
+        stepIndex++;
+      }
+    }, 1800);
+
+    try {
+      const headers = {};
+      if (geminiKey) {
+        headers['x-gemini-key'] = geminiKey;
+      }
+
+      const response = await fetch(`${API_BASE}/digitize`, {
+        method: 'POST',
+        headers: headers,
+        body: formData
+      });
+
+      clearInterval(progressInterval);
+
+      if (response.ok) {
+        const fullMenu = await response.json();
+        setActiveMenu(fullMenu);
+        setCurrentView('editor');
+        setEditorTab('edit');
+        fetchMenus();
+        
+        // Success celebration
+        confetti({
+          particleCount: 150,
+          spread: 70,
+          origin: { y: 0.6 }
+        });
+        showToast('Menu digitized successfully!');
+      } else {
+        const errData = await response.json();
+        showToast(errData.error || 'Failed to digitize menu.', 'error');
+      }
+    } catch (err) {
+      clearInterval(progressInterval);
+      console.error(err);
+      showToast('Network error while digitizing menu.', 'error');
+    } finally {
+      setIsDigitizing(false);
+    }
+  };
+
+  // Open existing menu
+  const openMenu = async (menuId, targetTab = 'edit') => {
+    try {
+      const res = await fetch(`${API_BASE}/menus/${menuId}`);
+      if (res.ok) {
+        const data = await res.json();
+        setActiveMenu(data);
+        setCurrentView('editor');
+        setEditorTab(targetTab);
+      } else {
+        showToast('Failed to load menu details.', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Error connecting to server.', 'error');
+    }
+  };
+
+  // Delete menu
+  const handleDeleteMenu = async (e, menuId) => {
+    e.stopPropagation();
+    if (!confirm('Are you sure you want to delete this menu? This will permanently remove all items from the database.')) {
+      return;
+    }
+    try {
+      const res = await fetch(`${API_BASE}/menus/${menuId}`, {
+        method: 'DELETE'
+      });
+      if (res.ok) {
+        showToast('Menu deleted successfully.');
+        fetchMenus();
+      } else {
+        showToast('Failed to delete menu.', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Error deleting menu.', 'error');
+    }
+  };
+
+  // Save changes from editor to Postgres DB
+  const handleSaveMenu = async () => {
+    if (!activeMenu) return;
+    try {
+      const res = await fetch(`${API_BASE}/menus/${activeMenu.id}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(activeMenu)
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        setActiveMenu(updated);
+        showToast('All changes saved to PostgreSQL successfully!');
+      } else {
+        showToast('Failed to save menu changes.', 'error');
+      }
+    } catch (err) {
+      console.error(err);
+      showToast('Error saving changes.', 'error');
+    }
+  };
+
+  // Editor Actions on Active Menu
+  const handleMenuMetaChange = (field, val) => {
+    setActiveMenu(prev => ({ ...prev, [field]: val }));
+  };
+
+  const handleCategoryNameChange = (catId, newName) => {
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => 
+        c.id === catId ? { ...c, name: newName } : c
+      );
+      return { ...prev, categories: updatedCategories };
+    });
+  };
+
+  const handleItemFieldChange = (catId, itemId, field, value) => {
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => {
+        if (c.id !== catId) return c;
+        const updatedItems = c.items.map(item => 
+          item.id === itemId ? { ...item, [field]: field === 'price' ? parseFloat(value) || 0 : value } : item
+        );
+        return { ...c, items: updatedItems };
+      });
+      return { ...prev, categories: updatedCategories };
+    });
+  };
+
+  const toggleItemDietaryTag = (catId, itemId, tag) => {
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => {
+        if (c.id !== catId) return c;
+        const updatedItems = c.items.map(item => {
+          if (item.id !== itemId) return item;
+          const exists = item.dietary_tags.includes(tag);
+          const newTags = exists 
+            ? item.dietary_tags.filter(t => t !== tag) 
+            : [...item.dietary_tags, tag];
+          return { ...item, dietary_tags: newTags };
+        });
+        return { ...c, items: updatedItems };
+      });
+      return { ...prev, categories: updatedCategories };
+    });
+  };
+
+  // Add items and categories
+  const addCategory = () => {
+    const newId = -Date.now(); // Temp negative ID for new items
+    const newCategory = {
+      id: newId,
+      menu_id: activeMenu.id,
+      name: 'New Category',
+      display_order: activeMenu.categories.length,
+      items: []
+    };
+    setActiveMenu(prev => ({
+      ...prev,
+      categories: [...prev.categories, newCategory]
+    }));
+  };
+
+  const deleteCategory = (catId) => {
+    if (!confirm('Are you sure you want to delete this category and all its items?')) return;
+    setActiveMenu(prev => ({
+      ...prev,
+      categories: prev.categories.filter(c => c.id !== catId)
+    }));
+  };
+
+  const addItem = (catId) => {
+    const newId = -Date.now();
+    const newItem = {
+      id: newId,
+      category_id: catId,
+      name: 'New Dish',
+      description: '',
+      price: 0.00,
+      dietary_tags: [],
+      options: [],
+      display_order: 0
+    };
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => {
+        if (c.id !== catId) return c;
+        return { ...c, items: [...c.items, newItem] };
+      });
+      return { ...prev, categories: updatedCategories };
+    });
+  };
+
+  const deleteItem = (catId, itemId) => {
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => {
+        if (c.id !== catId) return c;
+        return { ...c, items: c.items.filter(i => i.id !== itemId) };
+      });
+      return { ...prev, categories: updatedCategories };
+    });
+  };
+
+  // Reordering helpers (simple up/down buttons)
+  const moveCategory = (index, direction) => {
+    const newIndex = index + direction;
+    if (newIndex < 0 || newIndex >= activeMenu.categories.length) return;
+    setActiveMenu(prev => {
+      const categories = [...prev.categories];
+      const temp = categories[index];
+      categories[index] = categories[newIndex];
+      categories[newIndex] = temp;
+      return { ...prev, categories };
+    });
+  };
+
+  const moveItem = (catId, index, direction) => {
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => {
+        if (c.id !== catId) return c;
+        const items = [...c.items];
+        const newIndex = index + direction;
+        if (newIndex < 0 || newIndex >= items.length) return items;
+        const temp = items[index];
+        items[index] = items[newIndex];
+        items[newIndex] = temp;
+        return { ...c, items };
+      });
+      return { ...prev, categories: updatedCategories };
+    });
+  };
+
+  // Save changes to local Gemini API key config
+  const saveSettings = (key) => {
+    setGeminiKey(key);
+    localStorage.setItem('gemini_key', key);
+    setShowSettings(false);
+    showToast('Gemini API key saved.');
+  };
+
+  // Image Zoom/Pan handlers
+  const handleZoom = (factor) => {
+    setZoom(z => Math.max(0.5, Math.min(3, z + factor)));
+  };
+
+  const handleImageMouseDown = (e) => {
+    e.preventDefault();
+    setIsDraggingImage(true);
+    setDragStart({ x: e.clientX - dragOffset.x, y: e.clientY - dragOffset.y });
+  };
+
+  const handleImageMouseMove = (e) => {
+    if (!isDraggingImage) return;
+    setDragOffset({
+      x: e.clientX - dragStart.x,
+      y: e.clientY - dragStart.y
+    });
+  };
+
+  const handleImageMouseUp = () => {
+    setIsDraggingImage(false);
+  };
+
+  // --- Modifiers drawer/modal handlers ---
+  const openModifiersModal = (item, catId) => {
+    setModifierItem({ ...item, categoryId: catId });
+  };
+
+  const saveItemModifiers = (updatedItem) => {
+    setActiveMenu(prev => {
+      const updatedCategories = prev.categories.map(c => {
+        if (c.id !== updatedItem.categoryId) return c;
+        return {
+          ...c,
+          items: c.items.map(i => i.id === updatedItem.id ? updatedItem : i)
+        };
+      });
+      return { ...prev, categories: updatedCategories };
+    });
+    setModifierItem(null);
+    showToast('Item custom modifiers updated.');
+  };
+
+  return (
+    <div className="app-container">
+      {/* Header */}
+      <header className="app-header">
+        <div className="logo-container" onClick={() => setCurrentView('dashboard')}>
+          <Sparkles className="logo-icon" size={28} />
+          <span>Menu Digitiser</span>
+        </div>
+        <div className="header-actions">
+          <button className="btn btn-secondary btn-icon" onClick={toggleTheme}>
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+          </button>
+          <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
+            <Settings size={16} />
+            <span>Settings</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Main Content Area */}
+      {currentView === 'dashboard' ? (
+        <main className="dashboard">
+          <div className="dashboard-hero">
+            <h1>Turn Menus Into Digital Catalogs</h1>
+            <p>Upload a photo of any printed menu. Our Gemini integration structures it in seconds so you can customize options, edit details, and export to any system.</p>
+            
+            {/* Upload Zone */}
+            <div 
+              className="upload-zone"
+              onDragOver={handleDragOver}
+              onDragLeave={handleDragLeave}
+              onDrop={handleDrop}
+              onClick={() => document.getElementById('menu-input').click()}
+            >
+              <Upload className="upload-icon" size={48} />
+              <p>Drag & drop menu image here, or browse files</p>
+              <span>Supports PNG, JPG, JPEG, WEBP (up to 10MB)</span>
+              <input 
+                type="file" 
+                id="menu-input" 
+                hidden 
+                accept="image/*" 
+                onChange={handleFileChange} 
+              />
+            </div>
+          </div>
+
+          {/* Menus List */}
+          <div className="menu-list-section">
+            <div className="menu-grid-header">
+              <h2>Digitized Catalogs</h2>
+              <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>
+                {menus.length} {menus.length === 1 ? 'Menu' : 'Menus'} saved
+              </span>
+            </div>
+
+            {menus.length === 0 ? (
+              <div className="glass-card empty-state">
+                <Info size={40} className="text-muted" />
+                <h3>No digital menus yet</h3>
+                <p>Upload a paper menu photo above to start digitizing catalog databases.</p>
+              </div>
+            ) : (
+              <div className="menu-grid">
+                {menus.map((m) => (
+                  <div key={m.id} className="glass-card menu-card" onClick={() => openMenu(m.id)}>
+                    <div 
+                      className="menu-card-img" 
+                      style={{ backgroundImage: `url(${m.cover_image ? `${ASSET_BASE}${m.cover_image}` : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500'})` }}
+                    >
+                      <span className="menu-card-overlay">{m.currency || 'USD'}</span>
+                    </div>
+                    <div className="menu-card-content">
+                      <h3 className="menu-card-title">{m.name}</h3>
+                      <p className="menu-card-desc">{m.description || 'No description provided.'}</p>
+                      <div className="menu-card-footer">
+                        <span>{m.category_count || 0} Categories</span>
+                        <span>{m.item_count || 0} Items</span>
+                        <button 
+                          className="btn btn-secondary btn-icon" 
+                          style={{ color: 'var(--accent)', borderColor: 'transparent', padding: '4px' }}
+                          onClick={(e) => handleDeleteMenu(e, m.id)}
+                        >
+                          <Trash2 size={16} />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </main>
+      ) : (
+        /* WORKSPACE VIEW (EDITOR / SPLIT PANEL) */
+        <main className="workspace">
+          <div className="workspace-header">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+              <button className="btn btn-secondary" onClick={() => { setCurrentView('dashboard'); fetchMenus(); }}>
+                <ArrowLeft size={16} />
+                <span>Dashboard</span>
+              </button>
+              <h2 style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '1.25rem' }}>{activeMenu?.name}</h2>
+            </div>
+            
+            <div className="workspace-tabs">
+              <button 
+                className={`tab-btn ${editorTab === 'edit' ? 'active' : ''}`}
+                onClick={() => setEditorTab('edit')}
+              >
+                <Edit3 size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                Editor
+              </button>
+              <button 
+                className={`tab-btn ${editorTab === 'preview' ? 'active' : ''}`}
+                onClick={() => setEditorTab('preview')}
+              >
+                <Eye size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
+                Customer View (QR)
+              </button>
+            </div>
+
+            <div className="workspace-actions">
+              <button className="btn btn-secondary" onClick={() => setShowExportModal(true)}>
+                <Download size={16} />
+                <span>Export</span>
+              </button>
+              <button className="btn btn-primary" onClick={handleSaveMenu}>
+                <Save size={16} />
+                <span>Save Changes</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="workspace-body">
+            {editorTab === 'edit' ? (
+              <>
+                {/* Left: Original Image Viewer */}
+                <div className="image-viewer-panel">
+                  <div 
+                    className="image-container"
+                    onMouseMove={handleImageMouseMove}
+                    onMouseUp={handleImageMouseUp}
+                    onMouseLeave={handleImageMouseUp}
+                  >
+                    {activeMenu?.cover_image ? (
+                      <img 
+                        ref={imageRef}
+                        src={`${ASSET_BASE}${activeMenu.cover_image}`}
+                        alt="Original Menu" 
+                        style={{ 
+                          transform: `scale(${zoom}) translate(${dragOffset.x / zoom}px, ${dragOffset.y / zoom}px)`,
+                          cursor: isDraggingImage ? 'grabbing' : 'grab'
+                        }}
+                        onMouseDown={handleImageMouseDown}
+                        draggable="false"
+                      />
+                    ) : (
+                      <div style={{ color: 'var(--text-muted)', textAlign: 'center' }}>
+                        <Info size={48} style={{ marginBottom: '1rem' }} />
+                        <p>No original menu image uploaded</p>
+                      </div>
+                    )}
+                  </div>
+                  <div className="zoom-controls">
+                    <button className="zoom-btn" onClick={() => handleZoom(0.1)} title="Zoom In"><ZoomIn size={18} /></button>
+                    <button className="zoom-btn" onClick={() => handleZoom(-0.1)} title="Zoom Out"><ZoomOut size={18} /></button>
+                    <button className="zoom-btn" onClick={() => { setZoom(1); setDragOffset({ x: 0, y: 0 }); }} title="Reset"><RefreshCw size={18} /></button>
+                  </div>
+                </div>
+
+                {/* Right: Editable Form */}
+                <div className="editor-panel">
+                  <div className="glass-card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
+                    <div className="menu-meta-fields">
+                      <div className="form-group">
+                        <label>Menu Name</label>
+                        <input 
+                          type="text" 
+                          className="form-control"
+                          value={activeMenu?.name || ''} 
+                          onChange={(e) => handleMenuMetaChange('name', e.target.value)} 
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label>Currency</label>
+                        <select 
+                          className="form-control"
+                          value={activeMenu?.currency || 'USD'} 
+                          onChange={(e) => handleMenuMetaChange('currency', e.target.value)}
+                        >
+                          <option value="USD">USD ($)</option>
+                          <option value="EUR">EUR (€)</option>
+                          <option value="GBP">GBP (£)</option>
+                          <option value="INR">INR (₹)</option>
+                          <option value="CAD">CAD ($)</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div className="form-group">
+                      <label>Description</label>
+                      <textarea 
+                        className="form-control"
+                        rows="2"
+                        value={activeMenu?.description || ''} 
+                        onChange={(e) => handleMenuMetaChange('description', e.target.value)}
+                      />
+                    </div>
+                  </div>
+
+                  {/* Categories Area */}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
+                    <h3 style={{ fontFamily: 'Outfit', fontWeight: 700 }}>Menu Sections</h3>
+                    <button className="btn btn-secondary btn-primary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.8rem' }} onClick={addCategory}>
+                      <Plus size={14} />
+                      Add Category
+                    </button>
+                  </div>
+
+                  {activeMenu?.categories?.map((cat, cIdx) => (
+                    <div key={cat.id} className="category-section">
+                      <div className="category-header">
+                        <div className="category-title-edit">
+                          <span className="category-drag-handle">☰</span>
+                          <input 
+                            type="text" 
+                            className="category-input"
+                            value={cat.name} 
+                            onChange={(e) => handleCategoryNameChange(cat.id, e.target.value)}
+                          />
+                        </div>
+                        <div className="category-actions">
+                          <button className="btn btn-secondary btn-icon" onClick={() => moveCategory(cIdx, -1)} disabled={cIdx === 0}>
+                            <ArrowUp size={14} />
+                          </button>
+                          <button className="btn btn-secondary btn-icon" onClick={() => moveCategory(cIdx, 1)} disabled={cIdx === activeMenu.categories.length - 1}>
+                            <ArrowDown size={14} />
+                          </button>
+                          <button className="btn btn-secondary btn-icon" style={{ color: 'var(--accent)' }} onClick={() => deleteCategory(cat.id)}>
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </div>
+                      
+                      <div className="category-content">
+                        {cat.items?.map((item, iIdx) => (
+                          <div key={item.id} className="item-card">
+                            <div className="item-left">
+                              <input 
+                                type="text"
+                                className="item-name-input"
+                                value={item.name}
+                                onChange={(e) => handleItemFieldChange(cat.id, item.id, 'name', e.target.value)}
+                              />
+                              <textarea
+                                className="item-desc-input"
+                                value={item.description || ''}
+                                placeholder="Description"
+                                onChange={(e) => handleItemFieldChange(cat.id, item.id, 'description', e.target.value)}
+                              />
+                              
+                              {/* Dietary Badges */}
+                              <div className="item-tags-row">
+                                {['Vegetarian', 'Vegan', 'Gluten-Free', 'Spicy', 'Nuts', 'Dairy-Free'].map(tag => {
+                                  const isActive = item.dietary_tags?.includes(tag);
+                                  return (
+                                    <span 
+                                      key={tag}
+                                      className={`tag-badge ${isActive ? 'active' : ''}`}
+                                      style={{ cursor: 'pointer' }}
+                                      onClick={() => toggleItemDietaryTag(cat.id, item.id, tag)}
+                                    >
+                                      {tag}
+                                    </span>
+                                  );
+                                })}
+                              </div>
+
+                              {/* Modifier Info */}
+                              {item.options && item.options.length > 0 && (
+                                <div className="item-modifiers-preview">
+                                  <span>Modifiers: {item.options.map(o => `${o.name} (${o.choices?.length} options)`).join(', ')}</span>
+                                </div>
+                              )}
+                            </div>
+
+                            <div className="item-price-wrapper">
+                              <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{activeMenu.currency}</span>
+                              <input 
+                                type="number" 
+                                step="0.01"
+                                className="item-price-input"
+                                value={item.price}
+                                onChange={(e) => handleItemFieldChange(cat.id, item.id, 'price', e.target.value)}
+                              />
+                            </div>
+
+                            <div className="item-actions">
+                              <button 
+                                className="btn btn-secondary btn-icon" 
+                                title="Modifiers & Choices"
+                                onClick={() => openModifiersModal(item, cat.id)}
+                              >
+                                <Settings size={14} />
+                              </button>
+                              <button className="btn btn-secondary btn-icon" onClick={() => moveItem(cat.id, iIdx, -1)} disabled={iIdx === 0}>
+                                <ArrowUp size={12} />
+                              </button>
+                              <button className="btn btn-secondary btn-icon" onClick={() => moveItem(cat.id, iIdx, 1)} disabled={iIdx === cat.items.length - 1}>
+                                <ArrowDown size={12} />
+                              </button>
+                              <button className="btn btn-secondary btn-icon" style={{ color: 'var(--accent)' }} onClick={() => deleteItem(cat.id, item.id)}>
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+
+                        <button 
+                          className="btn btn-secondary" 
+                          style={{ width: '100%', marginTop: '0.5rem', borderStyle: 'dashed' }}
+                          onClick={() => addItem(cat.id)}
+                        >
+                          <Plus size={16} />
+                          Add Dish
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              /* Left/Right combined in a phone simulator view for Customer Preview */
+              <div className="customer-preview-panel">
+                <div className="phone-shell">
+                  <div className="phone-speaker"></div>
+                  <div className="phone-content">
+                    <div className="customer-header">
+                      <h3>{activeMenu?.name}</h3>
+                      <p>{activeMenu?.description || 'Digital Menu catalog'}</p>
+                    </div>
+
+                    <div className="customer-search">
+                      <input 
+                        type="text" 
+                        placeholder="Search dishes..." 
+                        className="form-control"
+                        style={{ padding: '0.5rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem' }}
+                        value={customerSearch}
+                        onChange={(e) => setCustomerSearch(e.target.value)}
+                      />
+                    </div>
+
+                    {/* Dietary Filters */}
+                    <div className="dietary-filters">
+                      <span 
+                        className={`filter-badge ${customerDietFilter === '' ? 'active' : ''}`}
+                        onClick={() => setCustomerDietFilter('')}
+                      >
+                        All
+                      </span>
+                      {['Vegetarian', 'Vegan', 'Gluten-Free', 'Spicy', 'Nuts', 'Dairy-Free'].map(tag => (
+                        <span 
+                          key={tag}
+                          className={`filter-badge ${customerDietFilter === tag ? 'active' : ''}`}
+                          onClick={() => setCustomerDietFilter(tag)}
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+
+                    {/* Menu items render list */}
+                    {activeMenu?.categories?.map(cat => {
+                      // Filter items
+                      const filteredItems = (cat.items || []).filter(item => {
+                        const matchesSearch = item.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
+                                              (item.description || '').toLowerCase().includes(customerSearch.toLowerCase());
+                        const matchesDiet = customerDietFilter === '' || item.dietary_tags?.includes(customerDietFilter);
+                        return matchesSearch && matchesDiet;
+                      });
+
+                      if (filteredItems.length === 0) return null;
+
+                      return (
+                        <div key={cat.id}>
+                          <h4 className="customer-category-title">{cat.name}</h4>
+                          {filteredItems.map(item => (
+                            <div key={item.id} className="customer-item-card">
+                              <div className="customer-item-top">
+                                <h5 className="customer-item-name">{item.name}</h5>
+                                <span className="customer-item-price">
+                                  {activeMenu.currency === 'USD' ? '$' : activeMenu.currency === 'EUR' ? '€' : activeMenu.currency === 'GBP' ? '£' : activeMenu.currency === 'INR' ? '₹' : ''}
+                                  {item.price?.toFixed(2)}
+                                </span>
+                              </div>
+                              <p className="customer-item-desc">{item.description}</p>
+                              
+                              {/* Dietary Badges */}
+                              <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
+                                {item.dietary_tags?.map(t => (
+                                  <span key={t} className="tag-badge" style={{ fontSize: '0.6rem', padding: '0.1rem 0.35rem' }}>
+                                    {t}
+                                  </span>
+                                ))}
+                              </div>
+
+                              {/* Modifier groups */}
+                              {item.options?.map(opt => (
+                                <div key={opt.id} style={{ fontSize: '0.7rem', color: 'var(--text-secondary)', marginTop: '0.25rem', background: 'var(--bg-tertiary)', padding: '0.35rem', borderRadius: '6px' }}>
+                                  <strong>{opt.name} ({opt.required ? 'Required' : 'Optional'}):</strong>
+                                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
+                                    {opt.choices?.map(c => (
+                                      <span key={c.id}>
+                                        {c.name} {c.price_adjustment > 0 ? `(+$${c.price_adjustment})` : ''}
+                                      </span>
+                                    ))}
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+                
+                {/* QR Code and Live view info on the side */}
+                <div style={{ marginLeft: '3rem', maxWidth: '320px', display: 'flex', flexDirection: 'column', gap: '1.5rem', alignSelf: 'center' }}>
+                  <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
+                    <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, marginBottom: '0.5rem' }}>Share QR Menu</h3>
+                    <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Customers can scan this QR code on their phone to access your interactive digital catalog.</p>
+                    
+                    <div className="qr-container">
+                      <div className="qr-code-box">
+                        <img 
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}/?menuId=${activeMenu?.id}`)}`} 
+                          alt="QR Code" 
+                        />
+                      </div>
+                      <a 
+                        className="btn btn-secondary" 
+                        href={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(`${window.location.origin}/?menuId=${activeMenu?.id}`)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        download="qr_code.png"
+                      >
+                        <Download size={14} />
+                        Download QR
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        </main>
+      )}
+
+      {/* Loading Overlay */}
+      {isDigitizing && (
+        <div className="loading-overlay">
+          <div className="loader-spinner"></div>
+          <div className="loading-text">Digitizing Menu</div>
+          <div className="loading-subtext">{digitizingStatus}</div>
+        </div>
+      )}
+
+      {/* Settings Modal */}
+      {showSettings && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h3>Configuration Settings</h3>
+            </div>
+            <div className="modal-body">
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                Set your Gemini API Key here if it is not configured in the backend environment. This key will be saved locally in your browser.
+              </p>
+              <div className="form-group">
+                <label>Gemini API Key</label>
+                <input 
+                  type="password" 
+                  placeholder="AIzaSy..." 
+                  className="form-control"
+                  value={geminiKey}
+                  onChange={(e) => setGeminiKey(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setShowSettings(false)}>Cancel</button>
+              <button className="btn btn-primary" onClick={() => saveSettings(geminiKey)}>Save Settings</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modifiers / Choice options Config Modal */}
+      {modifierItem && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '600px' }}>
+            <div className="modal-header">
+              <h3>Modifiers: {modifierItem.name}</h3>
+            </div>
+            <div className="modal-body" style={{ maxHeight: '420px', overflowY: 'auto' }}>
+              <button 
+                className="btn btn-secondary btn-primary" 
+                style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', marginBottom: '1rem' }}
+                onClick={() => {
+                  const newOption = {
+                    id: -Date.now(),
+                    name: 'New Option Group',
+                    type: 'single',
+                    required: false,
+                    choices: []
+                  };
+                  setModifierItem(prev => ({ ...prev, options: [...(prev.options || []), newOption] }));
+                }}
+              >
+                <Plus size={14} /> Add Option Group
+              </button>
+
+              {modifierItem.options?.map((opt, oIdx) => (
+                <div key={opt.id} className="modifier-group">
+                  <div className="modifier-group-header">
+                    <input 
+                      type="text" 
+                      className="form-control" 
+                      style={{ fontWeight: 600, padding: '0.3rem 0.5rem', width: '200px' }}
+                      value={opt.name}
+                      onChange={(e) => {
+                        const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, name: e.target.value } : o);
+                        setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                      }}
+                    />
+                    
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                      <select 
+                        className="form-control"
+                        style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem' }}
+                        value={opt.type}
+                        onChange={(e) => {
+                          const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, type: e.target.value } : o);
+                          setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                        }}
+                      >
+                        <option value="single">Single Choice</option>
+                        <option value="multiple">Multi-select</option>
+                      </select>
+
+                      <label style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 600 }}>
+                        <input 
+                          type="checkbox" 
+                          checked={opt.required}
+                          onChange={(e) => {
+                            const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, required: e.target.checked } : o);
+                            setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                          }}
+                        />
+                        Required
+                      </label>
+
+                      <button 
+                        className="btn btn-secondary btn-icon" 
+                        style={{ color: 'var(--accent)', border: 'none', padding: '4px' }}
+                        onClick={() => {
+                          const updatedOpts = modifierItem.options.filter(o => o.id !== opt.id);
+                          setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                        }}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Choice items list */}
+                  <div className="choices-list">
+                    {opt.choices?.map((choice, cIdx) => (
+                      <div key={choice.id} className="choice-row">
+                        <input 
+                          type="text" 
+                          placeholder="Choice name (e.g. Regular)" 
+                          className="form-control"
+                          style={{ padding: '0.25rem 0.5rem', fontSize: '0.85rem' }}
+                          value={choice.name}
+                          onChange={(e) => {
+                            const updatedChoices = opt.choices.map(c => c.id === choice.id ? { ...c, name: e.target.value } : c);
+                            const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, choices: updatedChoices } : o);
+                            setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                          }}
+                        />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>+</span>
+                          <input 
+                            type="number" 
+                            step="0.01" 
+                            placeholder="Price adjustment" 
+                            className="form-control"
+                            style={{ padding: '0.25rem 0.5rem', fontSize: '0.85rem', width: '80px', textAlign: 'right' }}
+                            value={choice.price_adjustment}
+                            onChange={(e) => {
+                              const val = parseFloat(e.target.value) || 0;
+                              const updatedChoices = opt.choices.map(c => c.id === choice.id ? { ...c, price_adjustment: val } : c);
+                              const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, choices: updatedChoices } : o);
+                              setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                            }}
+                          />
+                        </div>
+                        <button 
+                          className="btn btn-secondary btn-icon" 
+                          style={{ color: 'var(--text-muted)', border: 'none', padding: '2px' }}
+                          onClick={() => {
+                            const updatedChoices = opt.choices.filter(c => c.id !== choice.id);
+                            const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, choices: updatedChoices } : o);
+                            setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                          }}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      </div>
+                    ))}
+                    
+                    <button 
+                      className="btn btn-secondary" 
+                      style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', alignSelf: 'flex-start', borderStyle: 'dashed' }}
+                      onClick={() => {
+                        const newChoice = { id: -Date.now(), name: '', price_adjustment: 0 };
+                        const updatedChoices = [...(opt.choices || []), newChoice];
+                        const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, choices: updatedChoices } : o);
+                        setModifierItem(prev => ({ ...prev, options: updatedOpts }));
+                      }}
+                    >
+                      <Plus size={12} /> Add Choice Choice
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" onClick={() => setModifierItem(null)}>Cancel</button>
+              <button className="btn btn-primary" onClick={() => saveItemModifiers(modifierItem)}>Save Modifiers</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Export Options Modal */}
+      {showExportModal && (
+        <div className="modal-overlay">
+          <div className="modal-content">
+            <div className="modal-header">
+              <h3>Export Menu Catalog</h3>
+            </div>
+            <div className="modal-body" style={{ gap: '1.25rem' }}>
+              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+                Choose your preferred export options. You can download the catalog data in import-ready CSV or JSON formats.
+              </p>
+              
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                <a 
+                  className="btn btn-secondary" 
+                  style={{ justifyContent: 'flex-start', padding: '0.75rem 1rem' }}
+                  href={`${API_BASE}/export/${activeMenu?.id}/csv`}
+                  download
+                  onClick={() => setShowExportModal(false)}
+                >
+                  <FileSpreadsheet size={18} style={{ color: 'var(--success)', marginRight: '8px' }} />
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '0.9rem', textAlign: 'left' }}>Export as CSV</strong>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Best for POS imports (Shopify, Toast, Clover)</span>
+                  </div>
+                </a>
+
+                <a 
+                  className="btn btn-secondary" 
+                  style={{ justifyContent: 'flex-start', padding: '0.75rem 1rem' }}
+                  href={`${API_BASE}/menus/${activeMenu?.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  onClick={() => setShowExportModal(false)}
+                >
+                  <FileJson size={18} style={{ color: 'var(--primary)', marginRight: '8px' }} />
+                  <div>
+                    <strong style={{ display: 'block', fontSize: '0.9rem', textAlign: 'left' }}>Export as JSON</strong>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>Raw structured data for developers</span>
+                  </div>
+                </a>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button className="btn btn-secondary" style={{ width: '100%' }} onClick={() => setShowExportModal(false)}>Close</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast alert overlay */}
+      {toast && (
+        <div className="toast" style={{ borderLeftColor: toast.type === 'error' ? 'var(--accent)' : 'var(--success)' }}>
+          <Info size={16} style={{ color: toast.type === 'error' ? 'var(--accent)' : 'var(--success)' }} />
+          <span>{toast.message}</span>
+        </div>
+      )}
+    </div>
+  );
+}
