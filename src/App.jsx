@@ -447,7 +447,7 @@ export default function App() {
       {currentView === 'dashboard' ? (
         <main className="dashboard">
           <div className="dashboard-hero">
-            <h1>Turn Menus Into Digital Catalogs AJAY</h1>
+            <h1>Turn Menus Into Digital Catalogs</h1>
             <p>Upload a photo of any printed menu. Our Gemini integration structures it in seconds so you can customize options, edit details, and export to any system.</p>
 
             {/* Upload Zone */}
