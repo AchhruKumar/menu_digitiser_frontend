@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { 
-  Upload, Sparkles, Moon, Sun, Trash2, Edit3, Save, 
-  ExternalLink, Download, FileJson, FileSpreadsheet, Plus, 
-  ChevronRight, ChevronDown, Check, Info, ZoomIn, ZoomOut, 
+import {
+  Upload, Sparkles, Moon, Sun, Trash2, Edit3, Save,
+  ExternalLink, Download, FileJson, FileSpreadsheet, Plus,
+  ChevronRight, ChevronDown, Check, Info, ZoomIn, ZoomOut,
   RefreshCw, Settings, Eye, ArrowLeft, ArrowUp, ArrowDown, HelpCircle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
@@ -13,31 +13,31 @@ const ASSET_BASE = API_BASE.replace('/api', '');
 export default function App() {
   // Theme State
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
-  
+
   // App Navigation & Loading
   const [currentView, setCurrentView] = useState('dashboard'); // dashboard, editor
   const [isDigitizing, setIsDigitizing] = useState(false);
   const [digitizingStatus, setDigitizingStatus] = useState('Extracting content...');
-  
+
   // Data State
   const [menus, setMenus] = useState([]);
   const [activeMenu, setActiveMenu] = useState(null);
   const [editorTab, setEditorTab] = useState('edit'); // edit, customer-view
-  
+
   // Settings & Fallbacks
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('gemini_key') || '');
   const [showSettings, setShowSettings] = useState(false);
-  
+
   // Toast Notification
   const [toast, setToast] = useState(null);
-  
+
   // Editor Utilities
   const [zoom, setZoom] = useState(1);
   const [isDraggingImage, setIsDraggingImage] = useState(false);
   const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 });
   const [dragStart, setDragStart] = useState({ x: 0, y: 0 });
   const imageRef = useRef(null);
-  
+
   // Modal for modifying item options/modifiers
   const [modifierItem, setModifierItem] = useState(null);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -74,7 +74,7 @@ export default function App() {
 
   useEffect(() => {
     fetchMenus();
-    
+
     // Deep-linking query parameter routing for QR scans
     const params = new URLSearchParams(window.location.search);
     const menuIdParam = params.get('menuId');
@@ -132,7 +132,7 @@ export default function App() {
       'Saving structural entries in Postgres database...',
       'Completing transaction...'
     ];
-    
+
     let stepIndex = 0;
     const progressInterval = setInterval(() => {
       if (stepIndex < steps.length) {
@@ -161,7 +161,7 @@ export default function App() {
         setCurrentView('editor');
         setEditorTab('edit');
         fetchMenus();
-        
+
         // Success celebration
         confetti({
           particleCount: 150,
@@ -251,7 +251,7 @@ export default function App() {
 
   const handleCategoryNameChange = (catId, newName) => {
     setActiveMenu(prev => {
-      const updatedCategories = prev.categories.map(c => 
+      const updatedCategories = prev.categories.map(c =>
         c.id === catId ? { ...c, name: newName } : c
       );
       return { ...prev, categories: updatedCategories };
@@ -262,7 +262,7 @@ export default function App() {
     setActiveMenu(prev => {
       const updatedCategories = prev.categories.map(c => {
         if (c.id !== catId) return c;
-        const updatedItems = c.items.map(item => 
+        const updatedItems = c.items.map(item =>
           item.id === itemId ? { ...item, [field]: field === 'price' ? parseFloat(value) || 0 : value } : item
         );
         return { ...c, items: updatedItems };
@@ -278,8 +278,8 @@ export default function App() {
         const updatedItems = c.items.map(item => {
           if (item.id !== itemId) return item;
           const exists = item.dietary_tags.includes(tag);
-          const newTags = exists 
-            ? item.dietary_tags.filter(t => t !== tag) 
+          const newTags = exists
+            ? item.dietary_tags.filter(t => t !== tag)
             : [...item.dietary_tags, tag];
           return { ...item, dietary_tags: newTags };
         });
@@ -447,11 +447,11 @@ export default function App() {
       {currentView === 'dashboard' ? (
         <main className="dashboard">
           <div className="dashboard-hero">
-            <h1>Turn Menus Into Digital Catalogs</h1>
+            <h1>Turn Menus Into Digital Catalogs AJAY</h1>
             <p>Upload a photo of any printed menu. Our Gemini integration structures it in seconds so you can customize options, edit details, and export to any system.</p>
-            
+
             {/* Upload Zone */}
-            <div 
+            <div
               className="upload-zone"
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
@@ -461,12 +461,12 @@ export default function App() {
               <Upload className="upload-icon" size={48} />
               <p>Drag & drop menu image here, or browse files</p>
               <span>Supports PNG, JPG, JPEG, WEBP (up to 10MB)</span>
-              <input 
-                type="file" 
-                id="menu-input" 
-                hidden 
-                accept="image/*" 
-                onChange={handleFileChange} 
+              <input
+                type="file"
+                id="menu-input"
+                hidden
+                accept="image/*"
+                onChange={handleFileChange}
               />
             </div>
           </div>
@@ -490,8 +490,8 @@ export default function App() {
               <div className="menu-grid">
                 {menus.map((m) => (
                   <div key={m.id} className="glass-card menu-card" onClick={() => openMenu(m.id)}>
-                    <div 
-                      className="menu-card-img" 
+                    <div
+                      className="menu-card-img"
                       style={{ backgroundImage: `url(${m.cover_image ? `${ASSET_BASE}${m.cover_image}` : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500'})` }}
                     >
                       <span className="menu-card-overlay">{m.currency || 'USD'}</span>
@@ -502,8 +502,8 @@ export default function App() {
                       <div className="menu-card-footer">
                         <span>{m.category_count || 0} Categories</span>
                         <span>{m.item_count || 0} Items</span>
-                        <button 
-                          className="btn btn-secondary btn-icon" 
+                        <button
+                          className="btn btn-secondary btn-icon"
                           style={{ color: 'var(--accent)', borderColor: 'transparent', padding: '4px' }}
                           onClick={(e) => handleDeleteMenu(e, m.id)}
                         >
@@ -528,16 +528,16 @@ export default function App() {
               </button>
               <h2 style={{ fontFamily: 'Outfit', fontWeight: 700, fontSize: '1.25rem' }}>{activeMenu?.name}</h2>
             </div>
-            
+
             <div className="workspace-tabs">
-              <button 
+              <button
                 className={`tab-btn ${editorTab === 'edit' ? 'active' : ''}`}
                 onClick={() => setEditorTab('edit')}
               >
                 <Edit3 size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
                 Editor
               </button>
-              <button 
+              <button
                 className={`tab-btn ${editorTab === 'preview' ? 'active' : ''}`}
                 onClick={() => setEditorTab('preview')}
               >
@@ -563,18 +563,18 @@ export default function App() {
               <>
                 {/* Left: Original Image Viewer */}
                 <div className="image-viewer-panel">
-                  <div 
+                  <div
                     className="image-container"
                     onMouseMove={handleImageMouseMove}
                     onMouseUp={handleImageMouseUp}
                     onMouseLeave={handleImageMouseUp}
                   >
                     {activeMenu?.cover_image ? (
-                      <img 
+                      <img
                         ref={imageRef}
                         src={`${ASSET_BASE}${activeMenu.cover_image}`}
-                        alt="Original Menu" 
-                        style={{ 
+                        alt="Original Menu"
+                        style={{
                           transform: `scale(${zoom}) translate(${dragOffset.x / zoom}px, ${dragOffset.y / zoom}px)`,
                           cursor: isDraggingImage ? 'grabbing' : 'grab'
                         }}
@@ -601,18 +601,18 @@ export default function App() {
                     <div className="menu-meta-fields">
                       <div className="form-group">
                         <label>Menu Name</label>
-                        <input 
-                          type="text" 
+                        <input
+                          type="text"
                           className="form-control"
-                          value={activeMenu?.name || ''} 
-                          onChange={(e) => handleMenuMetaChange('name', e.target.value)} 
+                          value={activeMenu?.name || ''}
+                          onChange={(e) => handleMenuMetaChange('name', e.target.value)}
                         />
                       </div>
                       <div className="form-group">
                         <label>Currency</label>
-                        <select 
+                        <select
                           className="form-control"
-                          value={activeMenu?.currency || 'USD'} 
+                          value={activeMenu?.currency || 'USD'}
                           onChange={(e) => handleMenuMetaChange('currency', e.target.value)}
                         >
                           <option value="USD">USD ($)</option>
@@ -625,10 +625,10 @@ export default function App() {
                     </div>
                     <div className="form-group">
                       <label>Description</label>
-                      <textarea 
+                      <textarea
                         className="form-control"
                         rows="2"
-                        value={activeMenu?.description || ''} 
+                        value={activeMenu?.description || ''}
                         onChange={(e) => handleMenuMetaChange('description', e.target.value)}
                       />
                     </div>
@@ -648,10 +648,10 @@ export default function App() {
                       <div className="category-header">
                         <div className="category-title-edit">
                           <span className="category-drag-handle">☰</span>
-                          <input 
-                            type="text" 
+                          <input
+                            type="text"
                             className="category-input"
-                            value={cat.name} 
+                            value={cat.name}
                             onChange={(e) => handleCategoryNameChange(cat.id, e.target.value)}
                           />
                         </div>
@@ -667,12 +667,12 @@ export default function App() {
                           </button>
                         </div>
                       </div>
-                      
+
                       <div className="category-content">
                         {cat.items?.map((item, iIdx) => (
                           <div key={item.id} className="item-card">
                             <div className="item-left">
-                              <input 
+                              <input
                                 type="text"
                                 className="item-name-input"
                                 value={item.name}
@@ -684,13 +684,13 @@ export default function App() {
                                 placeholder="Description"
                                 onChange={(e) => handleItemFieldChange(cat.id, item.id, 'description', e.target.value)}
                               />
-                              
+
                               {/* Dietary Badges */}
                               <div className="item-tags-row">
                                 {['Vegetarian', 'Vegan', 'Gluten-Free', 'Spicy', 'Nuts', 'Dairy-Free'].map(tag => {
                                   const isActive = item.dietary_tags?.includes(tag);
                                   return (
-                                    <span 
+                                    <span
                                       key={tag}
                                       className={`tag-badge ${isActive ? 'active' : ''}`}
                                       style={{ cursor: 'pointer' }}
@@ -712,8 +712,8 @@ export default function App() {
 
                             <div className="item-price-wrapper">
                               <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{activeMenu.currency}</span>
-                              <input 
-                                type="number" 
+                              <input
+                                type="number"
                                 step="0.01"
                                 className="item-price-input"
                                 value={item.price}
@@ -722,8 +722,8 @@ export default function App() {
                             </div>
 
                             <div className="item-actions">
-                              <button 
-                                className="btn btn-secondary btn-icon" 
+                              <button
+                                className="btn btn-secondary btn-icon"
                                 title="Modifiers & Choices"
                                 onClick={() => openModifiersModal(item, cat.id)}
                               >
@@ -742,8 +742,8 @@ export default function App() {
                           </div>
                         ))}
 
-                        <button 
-                          className="btn btn-secondary" 
+                        <button
+                          className="btn btn-secondary"
                           style={{ width: '100%', marginTop: '0.5rem', borderStyle: 'dashed' }}
                           onClick={() => addItem(cat.id)}
                         >
@@ -767,9 +767,9 @@ export default function App() {
                     </div>
 
                     <div className="customer-search">
-                      <input 
-                        type="text" 
-                        placeholder="Search dishes..." 
+                      <input
+                        type="text"
+                        placeholder="Search dishes..."
                         className="form-control"
                         style={{ padding: '0.5rem 0.75rem', borderRadius: '20px', fontSize: '0.85rem' }}
                         value={customerSearch}
@@ -779,14 +779,14 @@ export default function App() {
 
                     {/* Dietary Filters */}
                     <div className="dietary-filters">
-                      <span 
+                      <span
                         className={`filter-badge ${customerDietFilter === '' ? 'active' : ''}`}
                         onClick={() => setCustomerDietFilter('')}
                       >
                         All
                       </span>
                       {['Vegetarian', 'Vegan', 'Gluten-Free', 'Spicy', 'Nuts', 'Dairy-Free'].map(tag => (
-                        <span 
+                        <span
                           key={tag}
                           className={`filter-badge ${customerDietFilter === tag ? 'active' : ''}`}
                           onClick={() => setCustomerDietFilter(tag)}
@@ -801,7 +801,7 @@ export default function App() {
                       // Filter items
                       const filteredItems = (cat.items || []).filter(item => {
                         const matchesSearch = item.name.toLowerCase().includes(customerSearch.toLowerCase()) ||
-                                              (item.description || '').toLowerCase().includes(customerSearch.toLowerCase());
+                          (item.description || '').toLowerCase().includes(customerSearch.toLowerCase());
                         const matchesDiet = customerDietFilter === '' || item.dietary_tags?.includes(customerDietFilter);
                         return matchesSearch && matchesDiet;
                       });
@@ -821,7 +821,7 @@ export default function App() {
                                 </span>
                               </div>
                               <p className="customer-item-desc">{item.description}</p>
-                              
+
                               {/* Dietary Badges */}
                               <div style={{ display: 'flex', gap: '0.25rem', flexWrap: 'wrap', marginBottom: '0.4rem' }}>
                                 {item.dietary_tags?.map(t => (
@@ -851,22 +851,22 @@ export default function App() {
                     })}
                   </div>
                 </div>
-                
+
                 {/* QR Code and Live view info on the side */}
                 <div style={{ marginLeft: '3rem', maxWidth: '320px', display: 'flex', flexDirection: 'column', gap: '1.5rem', alignSelf: 'center' }}>
                   <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
                     <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, marginBottom: '0.5rem' }}>Share QR Menu</h3>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Customers can scan this QR code on their phone to access your interactive digital catalog.</p>
-                    
+
                     <div className="qr-container">
                       <div className="qr-code-box">
-                        <img 
-                          src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}/?menuId=${activeMenu?.id}`)}`} 
-                          alt="QR Code" 
+                        <img
+                          src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(`${window.location.origin}/?menuId=${activeMenu?.id}`)}`}
+                          alt="QR Code"
                         />
                       </div>
-                      <a 
-                        className="btn btn-secondary" 
+                      <a
+                        className="btn btn-secondary"
                         href={`https://api.qrserver.com/v1/create-qr-code/?size=300x300&data=${encodeURIComponent(`${window.location.origin}/?menuId=${activeMenu?.id}`)}`}
                         target="_blank"
                         rel="noreferrer"
@@ -906,9 +906,9 @@ export default function App() {
               </p>
               <div className="form-group">
                 <label>Gemini API Key</label>
-                <input 
-                  type="password" 
-                  placeholder="AIzaSy..." 
+                <input
+                  type="password"
+                  placeholder="AIzaSy..."
                   className="form-control"
                   value={geminiKey}
                   onChange={(e) => setGeminiKey(e.target.value)}
@@ -931,8 +931,8 @@ export default function App() {
               <h3>Modifiers: {modifierItem.name}</h3>
             </div>
             <div className="modal-body" style={{ maxHeight: '420px', overflowY: 'auto' }}>
-              <button 
-                className="btn btn-secondary btn-primary" 
+              <button
+                className="btn btn-secondary btn-primary"
                 style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', marginBottom: '1rem' }}
                 onClick={() => {
                   const newOption = {
@@ -951,9 +951,9 @@ export default function App() {
               {modifierItem.options?.map((opt, oIdx) => (
                 <div key={opt.id} className="modifier-group">
                   <div className="modifier-group-header">
-                    <input 
-                      type="text" 
-                      className="form-control" 
+                    <input
+                      type="text"
+                      className="form-control"
                       style={{ fontWeight: 600, padding: '0.3rem 0.5rem', width: '200px' }}
                       value={opt.name}
                       onChange={(e) => {
@@ -961,9 +961,9 @@ export default function App() {
                         setModifierItem(prev => ({ ...prev, options: updatedOpts }));
                       }}
                     />
-                    
+
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                      <select 
+                      <select
                         className="form-control"
                         style={{ padding: '0.2rem 0.4rem', fontSize: '0.8rem' }}
                         value={opt.type}
@@ -977,8 +977,8 @@ export default function App() {
                       </select>
 
                       <label style={{ display: 'flex', alignItems: 'center', gap: '0.25rem', fontSize: '0.75rem', fontWeight: 600 }}>
-                        <input 
-                          type="checkbox" 
+                        <input
+                          type="checkbox"
                           checked={opt.required}
                           onChange={(e) => {
                             const updatedOpts = modifierItem.options.map(o => o.id === opt.id ? { ...o, required: e.target.checked } : o);
@@ -988,8 +988,8 @@ export default function App() {
                         Required
                       </label>
 
-                      <button 
-                        className="btn btn-secondary btn-icon" 
+                      <button
+                        className="btn btn-secondary btn-icon"
                         style={{ color: 'var(--accent)', border: 'none', padding: '4px' }}
                         onClick={() => {
                           const updatedOpts = modifierItem.options.filter(o => o.id !== opt.id);
@@ -1005,9 +1005,9 @@ export default function App() {
                   <div className="choices-list">
                     {opt.choices?.map((choice, cIdx) => (
                       <div key={choice.id} className="choice-row">
-                        <input 
-                          type="text" 
-                          placeholder="Choice name (e.g. Regular)" 
+                        <input
+                          type="text"
+                          placeholder="Choice name (e.g. Regular)"
                           className="form-control"
                           style={{ padding: '0.25rem 0.5rem', fontSize: '0.85rem' }}
                           value={choice.name}
@@ -1019,10 +1019,10 @@ export default function App() {
                         />
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
                           <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>+</span>
-                          <input 
-                            type="number" 
-                            step="0.01" 
-                            placeholder="Price adjustment" 
+                          <input
+                            type="number"
+                            step="0.01"
+                            placeholder="Price adjustment"
                             className="form-control"
                             style={{ padding: '0.25rem 0.5rem', fontSize: '0.85rem', width: '80px', textAlign: 'right' }}
                             value={choice.price_adjustment}
@@ -1034,8 +1034,8 @@ export default function App() {
                             }}
                           />
                         </div>
-                        <button 
-                          className="btn btn-secondary btn-icon" 
+                        <button
+                          className="btn btn-secondary btn-icon"
                           style={{ color: 'var(--text-muted)', border: 'none', padding: '2px' }}
                           onClick={() => {
                             const updatedChoices = opt.choices.filter(c => c.id !== choice.id);
@@ -1047,9 +1047,9 @@ export default function App() {
                         </button>
                       </div>
                     ))}
-                    
-                    <button 
-                      className="btn btn-secondary" 
+
+                    <button
+                      className="btn btn-secondary"
                       style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', alignSelf: 'flex-start', borderStyle: 'dashed' }}
                       onClick={() => {
                         const newChoice = { id: -Date.now(), name: '', price_adjustment: 0 };
@@ -1083,10 +1083,10 @@ export default function App() {
               <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
                 Choose your preferred export options. You can download the catalog data in import-ready CSV or JSON formats.
               </p>
-              
+
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-                <a 
-                  className="btn btn-secondary" 
+                <a
+                  className="btn btn-secondary"
                   style={{ justifyContent: 'flex-start', padding: '0.75rem 1rem' }}
                   href={`${API_BASE}/export/${activeMenu?.id}/csv`}
                   download
@@ -1099,8 +1099,8 @@ export default function App() {
                   </div>
                 </a>
 
-                <a 
-                  className="btn btn-secondary" 
+                <a
+                  className="btn btn-secondary"
                   style={{ justifyContent: 'flex-start', padding: '0.75rem 1rem' }}
                   href={`${API_BASE}/menus/${activeMenu?.id}`}
                   target="_blank"
