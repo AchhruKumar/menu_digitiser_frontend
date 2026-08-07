@@ -452,6 +452,7 @@ export default function App() {
 
             {/* Upload Zone */}
             <div
+            
               className="upload-zone"
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
