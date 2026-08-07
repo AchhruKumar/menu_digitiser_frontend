@@ -522,7 +522,7 @@ export default function App() {
         /* WORKSPACE VIEW (EDITOR / SPLIT PANEL) */
         <main className="workspace">
           <div className="workspace-header">
-            <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
+            <div className="workspace-title-group">
               <button className="btn btn-secondary" onClick={() => { setCurrentView('dashboard'); fetchMenus(); }}>
                 <ArrowLeft size={16} />
                 <span>Dashboard</span>
@@ -854,7 +854,7 @@ export default function App() {
                 </div>
 
                 {/* QR Code and Live view info on the side */}
-                <div style={{ marginLeft: '3rem', maxWidth: '320px', display: 'flex', flexDirection: 'column', gap: '1.5rem', alignSelf: 'center' }}>
+                <div className="customer-qr-sidebar">
                   <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
                     <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, marginBottom: '0.5rem' }}>Share QR Menu</h3>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Customers can scan this QR code on their phone to access your interactive digital catalog.</p>

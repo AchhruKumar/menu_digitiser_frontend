@@ -1040,3 +1040,193 @@ input:checked + .slider {
 input:checked + .slider:before {
   transform: translateX(24px);
 }
+
+.workspace-title-group {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.customer-qr-sidebar {
+  margin-left: 3rem;
+  max-width: 320px;
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  align-self: center;
+}
+
+/* ==========================================
+   RESPONSIVE MEDIA QUERIES FOR MOBILE & TABLETS
+   ========================================== */
+
+@media (max-width: 768px) {
+  /* Header */
+  .app-header {
+    padding: 0.75rem 1rem;
+  }
+  .logo-container {
+    font-size: 1.2rem;
+  }
+
+  /* Workspace Layout */
+  .workspace {
+    height: auto;
+    min-height: calc(100vh - 60px);
+    overflow-y: auto;
+  }
+
+  .workspace-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .workspace-title-group {
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .workspace-tabs {
+    width: 100%;
+    justify-content: center;
+    background: var(--bg-tertiary);
+    padding: 0.25rem;
+    border-radius: 10px;
+  }
+  .workspace-tabs .tab-btn {
+    flex: 1;
+    text-align: center;
+    padding: 0.4rem 0.5rem;
+    font-size: 0.8rem;
+  }
+
+  .workspace-actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .workspace-actions .btn {
+    flex: 1;
+    font-size: 0.85rem;
+    padding: 0.5rem 0.75rem;
+  }
+
+  /* Editor split panel on mobile */
+  .workspace-body {
+    flex-direction: column;
+    overflow: visible;
+  }
+
+  .image-viewer-panel {
+    width: 100%;
+    height: 260px;
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .editor-panel {
+    padding: 1rem;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .menu-meta-fields {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+    margin-bottom: 1.25rem;
+  }
+
+  /* Customer View / QR view on mobile */
+  .customer-preview-panel {
+    flex-direction: column;
+    padding: 1rem 0.5rem;
+    gap: 1.5rem;
+    align-items: center;
+    overflow-y: visible;
+  }
+
+  .phone-shell {
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    min-height: 600px;
+    border: 3px solid var(--border-color);
+    border-radius: 20px;
+    box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  }
+
+  .phone-speaker {
+    display: none;
+  }
+
+  .phone-content {
+    padding: 1rem 0.75rem;
+  }
+
+  .customer-qr-sidebar {
+    margin-left: 0;
+    width: 100%;
+    max-width: 420px;
+    align-self: center;
+  }
+
+  /* Dashboard View */
+  .dashboard {
+    padding: 1rem;
+  }
+
+  .dashboard-hero {
+    padding: 1.75rem 1rem;
+    margin-bottom: 1.5rem;
+  }
+
+  .dashboard-hero h1 {
+    font-size: 1.75rem;
+  }
+
+  .upload-zone {
+    padding: 1.75rem 1rem;
+    width: 100%;
+  }
+
+  .menu-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .item-card {
+    grid-template-columns: 1fr;
+    gap: 0.75rem;
+  }
+
+  .item-price-wrapper {
+    justify-content: space-between;
+    width: 100%;
+    background: var(--bg-tertiary);
+    padding: 0.4rem 0.75rem;
+    border-radius: 6px;
+  }
+
+  .item-actions {
+    justify-content: flex-end;
+    width: 100%;
+    border-top: 1px solid var(--border-color);
+    padding-top: 0.5rem;
+  }
+
+  .category-header {
+    padding: 0.6rem 0.75rem;
+  }
+
+  .modal-content {
+    width: 95%;
+    padding: 1rem;
+  }
+
+  .choice-row {
+    grid-template-columns: 1fr 1fr auto;
+  }
+}
+
