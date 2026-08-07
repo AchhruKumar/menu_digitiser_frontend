@@ -448,7 +448,7 @@ export default function App() {
         <main className="dashboard">
           <div className="dashboard-hero">
             <h1>Turn Menus Into Digital Catalogs</h1>
-            <p>Upload a photo of any printed menu. Our Gemini integration structures it in seconds so you can customize options, edit details, and export to any system.</p>
+          <p>Simply upload a printed menu photo. Our Gemini AI accurately extracts and organizes menu items, allowing you to edit, customize, and export them in seconds.</p>
 
             {/* Upload Zone */}
             <div
