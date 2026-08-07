@@ -3,7 +3,7 @@ import {
   Upload, Sparkles, Moon, Sun, Trash2, Edit3, Save,
   ExternalLink, Download, FileJson, FileSpreadsheet, Plus,
   ChevronRight, ChevronDown, Check, Info, ZoomIn, ZoomOut,
-  RefreshCw, Settings, Eye, ArrowLeft, ArrowUp, ArrowDown, HelpCircle
+  RefreshCw, Settings, Eye, ArrowLeft, ArrowUp, ArrowDown, HelpCircle, AlertTriangle
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -27,6 +27,7 @@ export default function App() {
   // Settings & Fallbacks
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('gemini_key') || '');
   const [showSettings, setShowSettings] = useState(false);
+  const [rateLimitModal, setRateLimitModal] = useState(null);
 
   // Toast Notification
   const [toast, setToast] = useState(null);
@@ -129,7 +130,7 @@ export default function App() {
       'Recognizing menu categories...',
       'Extracting dishes and pricing structures...',
       'Detecting item customization modifiers...',
-      'Saving structural entries in Postgres database...',
+      'Saving structural entries in  database...',
       'Completing transaction...'
     ];
 
@@ -171,7 +172,12 @@ export default function App() {
         showToast('Menu digitized successfully!');
       } else {
         const errData = await response.json();
-        showToast(errData.error || 'Failed to digitize menu.', 'error');
+        const errMsg = errData.error || 'Failed to digitize menu.';
+        if (errMsg.includes('Quota') || errMsg.includes('Rate Limit') || errMsg.includes('429') || errMsg.includes('RESOURCE_EXHAUSTED')) {
+          setRateLimitModal(errMsg);
+        } else {
+          showToast(errMsg, 'error');
+        }
       }
     } catch (err) {
       clearInterval(progressInterval);
@@ -234,7 +240,7 @@ export default function App() {
       if (res.ok) {
         const updated = await res.json();
         setActiveMenu(updated);
-        showToast('All changes saved to PostgreSQL successfully!');
+        showToast('All changes has been saved successfully!');
       } else {
         showToast('Failed to save menu changes.', 'error');
       }
@@ -436,10 +442,10 @@ export default function App() {
           <button className="btn btn-secondary btn-icon" onClick={toggleTheme}>
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
-          {/* <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
+          <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
             <Settings size={16} />
             <span>Settings</span>
-          </button> */}
+          </button>
         </div>
       </header>
 
@@ -598,6 +604,18 @@ export default function App() {
 
                 {/* Right: Editable Form */}
                 <div className="editor-panel">
+                  {activeMenu?.is_demo_mode && (
+                    <div style={{ background: 'var(--primary-light)', border: '1px solid var(--primary)', borderRadius: '12px', padding: '0.85rem 1.25rem', marginBottom: '1.5rem', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.75rem' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.875rem' }}>
+                        <Sparkles size={20} style={{ color: 'var(--primary)', flexShrink: 0 }} />
+                        <span><strong>Demo Mode Active:</strong> Showing sample menu data. Enter your free Gemini API key to extract real menus with AI.</span>
+                      </div>
+                      <button className="btn btn-primary" style={{ padding: '0.4rem 0.85rem', fontSize: '0.8rem' }} onClick={() => setShowSettings(true)}>
+                        <Settings size={14} /> Add API Key
+                      </button>
+                    </div>
+                  )}
+
                   <div className="glass-card" style={{ padding: '1.5rem', marginBottom: '1.5rem' }}>
                     <div className="menu-meta-fields">
                       <div className="form-group">
@@ -891,6 +909,34 @@ export default function App() {
           <div className="loader-spinner"></div>
           <div className="loading-text">Digitizing Menu</div>
           <div className="loading-subtext">{digitizingStatus}</div>
+        </div>
+      )}
+
+      {/* Rate Limit Exceeded Modal */}
+      {rateLimitModal && (
+        <div className="modal-overlay">
+          <div className="modal-content" style={{ maxWidth: '480px' }}>
+            <div className="modal-header">
+              <h3 style={{ color: 'var(--accent)', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <AlertTriangle size={22} />
+                Gemini API Quota Limit
+              </h3>
+            </div>
+            <div className="modal-body" style={{ gap: '1rem' }}>
+              <p style={{ fontSize: '0.9rem', color: 'var(--text-primary)', lineHeight: '1.5' }}>
+                {rateLimitModal}
+              </p>
+              <div style={{ background: 'var(--primary-light)', padding: '0.75rem 1rem', borderRadius: '10px', fontSize: '0.825rem', color: 'var(--primary)', lineHeight: '1.4' }}>
+                💡 <strong>Tip:</strong> Google's free tier resets per-minute rate limits every <strong>60 seconds</strong>. You can wait 1 minute, or paste a new free API key in Settings.
+              </div>
+            </div>
+            <div className="modal-footer" style={{ justifyContent: 'space-between' }}>
+              <button className="btn btn-secondary" onClick={() => setRateLimitModal(null)}>Close</button>
+              <button className="btn btn-primary" onClick={() => { setRateLimitModal(null); setShowSettings(true); }}>
+                <Settings size={16} /> Open Settings
+              </button>
+            </div>
+          </div>
         </div>
       )}
 
