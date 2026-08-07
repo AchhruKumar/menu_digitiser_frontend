@@ -436,10 +436,10 @@ export default function App() {
           <button className="btn btn-secondary btn-icon" onClick={toggleTheme}>
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
-          <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
+          {/* <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
             <Settings size={16} />
             <span>Settings</span>
-          </button>
+          </button> */}
         </div>
       </header>
 
@@ -448,11 +448,11 @@ export default function App() {
         <main className="dashboard">
           <div className="dashboard-hero">
             <h1>Turn Menus Into Digital Catalogs</h1>
-          <p>Simply upload a printed menu photo. Our Gemini AI accurately extracts and organizes menu items, allowing you to edit, customize, and export them in seconds.</p>
+            <p>Simply upload a printed menu photo. Our Gemini AI accurately extracts and organizes menu items, allowing you to edit, customize, and export them in seconds.</p>
 
             {/* Upload Zone */}
             <div
-            
+
               className="upload-zone"
               onDragOver={handleDragOver}
               onDragLeave={handleDragLeave}
