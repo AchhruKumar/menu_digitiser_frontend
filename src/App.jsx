@@ -379,12 +379,67 @@ export default function App() {
     });
   };
 
+  // Settings state
+  const [settingsTab, setSettingsTab] = useState('key'); // 'key' | 'quota'
+  const [tempGeminiKey, setTempGeminiKey] = useState('');
+  const [showKeyPassword, setShowKeyPassword] = useState(false);
+  const [savingKey, setSavingKey] = useState(false);
+  const [quotaInfo, setQuotaInfo] = useState(null);
+  const [quotaLoading, setQuotaLoading] = useState(false);
+
   // Save changes to local Gemini API key config
-  const saveSettings = (key) => {
-    setGeminiKey(key);
-    localStorage.setItem('gemini_key', key);
-    setShowSettings(false);
-    showToast('Gemini API key saved.');
+  const saveSettings = async (key) => {
+    setSavingKey(true);
+    try {
+      // 1. Save to browser localStorage
+      setGeminiKey(key);
+      localStorage.setItem('gemini_key', key);
+
+      // 2. If key provided, also push to backend .env
+      if (key && key.trim()) {
+        const res = await fetch(`${API_BASE}/settings/gemini-key`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ apiKey: key.trim() })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          showToast(data.error || 'Failed to save key to server.', 'error');
+          setSavingKey(false);
+          return;
+        }
+        showToast('Gemini API key saved to browser & server!');
+      } else {
+        showToast('Settings saved (key cleared from browser).');
+      }
+
+      setShowSettings(false);
+    } catch (err) {
+      console.error(err);
+      showToast('Could not connect to backend to save key.', 'error');
+    } finally {
+      setSavingKey(false);
+    }
+  };
+
+  const fetchQuotaInfo = async () => {
+    setQuotaLoading(true);
+    try {
+      const headers = {};
+      const activeKey = geminiKey || tempGeminiKey;
+      if (activeKey) headers['x-gemini-key'] = activeKey;
+      const res = await fetch(`${API_BASE}/settings/quota`, { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setQuotaInfo(data);
+      } else {
+        showToast('Failed to fetch quota info.', 'error');
+      }
+    } catch (err) {
+      showToast('Cannot connect to backend.', 'error');
+    } finally {
+      setQuotaLoading(false);
+    }
   };
 
   // Image Zoom/Pan handlers
@@ -442,10 +497,10 @@ export default function App() {
           <button className="btn btn-secondary btn-icon" onClick={toggleTheme}>
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
-          {/* <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
+          <button className="btn btn-secondary" onClick={() => setShowSettings(true)}>
             <Settings size={16} />
-            <span>Settings</span>
-          </button> */}
+            <span></span>
+          </button>
         </div>
       </header>
 
@@ -943,32 +998,209 @@ export default function App() {
       {/* Settings Modal */}
       {showSettings && (
         <div className="modal-overlay">
-          <div className="modal-content">
+          <div className="modal-content" style={{ maxWidth: '520px' }}>
             <div className="modal-header">
-              <h3>Configuration Settings</h3>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                <Settings size={20} /> Configuration Settings
+              </h3>
             </div>
-            <div className="modal-body">
-              <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                Set your Gemini API Key here if it is not configured in the backend environment. This key will be saved locally in your browser.
-              </p>
-              <div className="form-group">
-                <label>Gemini API Key</label>
-                <input
-                  type="password"
-                  placeholder="AIzaSy..."
-                  className="form-control"
-                  value={geminiKey}
-                  onChange={(e) => setGeminiKey(e.target.value)}
-                />
-              </div>
+
+            {/* Settings Tabs */}
+            <div style={{ display: 'flex', borderBottom: '1px solid var(--border)', padding: '0 1.5rem' }}>
+              {[{ id: 'key', label: '🔑 API Key' }, { id: 'quota', label: '📊 Quota Status' }].map(tab => (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setSettingsTab(tab.id);
+                    if (tab.id === 'quota') fetchQuotaInfo();
+                  }}
+                  style={{
+                    padding: '0.65rem 1rem',
+                    border: 'none',
+                    background: 'none',
+                    fontSize: '0.85rem',
+                    fontWeight: settingsTab === tab.id ? 700 : 500,
+                    color: settingsTab === tab.id ? 'var(--primary)' : 'var(--text-secondary)',
+                    borderBottom: settingsTab === tab.id ? '2px solid var(--primary)' : '2px solid transparent',
+                    cursor: 'pointer',
+                    transition: 'all 0.2s',
+                    marginBottom: '-1px'
+                  }}
+                >
+                  {tab.label}
+                </button>
+              ))}
             </div>
+
+            <div className="modal-body" style={{ padding: '1.5rem' }}>
+              {settingsTab === 'key' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ background: 'var(--primary-light)', padding: '0.75rem 1rem', borderRadius: '10px', fontSize: '0.825rem', color: 'var(--primary)', lineHeight: '1.5' }}>
+                    💡 Your key will be saved to both your <strong>browser (localStorage)</strong> and the <strong>backend server (.env file)</strong>. The server key is used when no browser key is set.
+                  </div>
+
+                  <div className="form-group">
+                    <label style={{ fontWeight: 600 }}>Gemini API Key</label>
+                    <div style={{ position: 'relative' }}>
+                      <input
+                        id="gemini-api-key-input"
+                        type={showKeyPassword ? 'text' : 'password'}
+                        placeholder="AIzaSy..."
+                        className="form-control"
+                        style={{ paddingRight: '3rem' }}
+                        value={geminiKey}
+                        onChange={(e) => setGeminiKey(e.target.value)}
+                      />
+                      <button
+                        onClick={() => setShowKeyPassword(p => !p)}
+                        style={{
+                          position: 'absolute', right: '0.75rem', top: '50%', transform: 'translateY(-50%)',
+                          background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-secondary)', fontSize: '0.8rem', padding: '0.2rem'
+                        }}
+                        title={showKeyPassword ? 'Hide' : 'Show'}
+                      >
+                        {showKeyPassword ? '🙈' : '👁️'}
+                      </button>
+                    </div>
+                    <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                      Get a free key at <a href="https://aistudio.google.com/app/apikey" target="_blank" rel="noreferrer" style={{ color: 'var(--primary)' }}>aistudio.google.com</a>
+                    </span>
+                  </div>
+
+                  {geminiKey && (
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--success)' }}>
+                      <Check size={14} /> Key entered — will be saved to browser & backend server
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {settingsTab === 'quota' && (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Check your Gemini API key validity and session usage.</span>
+                    <button
+                      className="btn btn-secondary"
+                      style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
+                      onClick={fetchQuotaInfo}
+                      disabled={quotaLoading}
+                    >
+                      {quotaLoading ? <RefreshCw size={14} style={{ animation: 'spin 1s linear infinite' }} /> : <RefreshCw size={14} />}
+                      {quotaLoading ? 'Checking...' : 'Refresh'}
+                    </button>
+                  </div>
+
+                  {quotaLoading && (
+                    <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+                      <div className="loader-spinner" style={{ width: '32px', height: '32px', margin: '0 auto 0.75rem' }}></div>
+                      Validating API key & checking quota...
+                    </div>
+                  )}
+
+                  {!quotaLoading && quotaInfo && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+
+                      {/* Clean API Key Status Bar */}
+                      <div style={{
+                        display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                        padding: '0.75rem 1rem', background: 'var(--bg-secondary)',
+                        borderRadius: '10px', border: '1px solid var(--border)'
+                      }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem' }}>
+                          <span style={{ fontWeight: 600 }}>🔑 API Key:</span>
+                          <code style={{ fontSize: '0.8rem', background: 'var(--bg-tertiary)', padding: '0.15rem 0.4rem', borderRadius: '4px' }}>
+                            {quotaInfo.maskedKey || 'No Key'}
+                          </code>
+                          <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+                            ({quotaInfo.keySource === 'browser' ? 'Browser' : quotaInfo.keySource === 'server' ? 'Server .env' : 'None'})
+                          </span>
+                        </div>
+                        <span style={{
+                          fontSize: '0.75rem', fontWeight: 600, padding: '0.25rem 0.65rem', borderRadius: '12px',
+                          background: quotaInfo.quotaStatus === 'ok' ? 'rgba(34,197,94,0.15)' : quotaInfo.quotaStatus === 'rate_limited' ? 'rgba(245,158,11,0.15)' : 'rgba(239,68,68,0.15)',
+                          color: quotaInfo.quotaStatus === 'ok' ? 'var(--success)' : quotaInfo.quotaStatus === 'rate_limited' ? '#f59e0b' : 'var(--accent)'
+                        }}>
+                          {quotaInfo.quotaStatus === 'ok' ? '✅ Ready' : quotaInfo.quotaStatus === 'rate_limited' ? '⚠️ Rate Limited' : '❌ Error'}
+                        </span>
+                      </div>
+
+                      {/* Simple Pending Quota Stat Cards */}
+                      {quotaInfo.quota && (
+                        <div>
+                          <div style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)', marginBottom: '0.5rem' }}>Pending Quota</div>
+                          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                            {/* Per Minute */}
+                            <div style={{ padding: '0.85rem 1rem', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Pending Per Minute (RPM)</div>
+                              <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0.15rem 0', fontFamily: 'Outfit', color: quotaInfo.quota.rpmPending > 0 ? 'var(--success)' : 'var(--accent)' }}>
+                                {quotaInfo.quota.rpmPending} <span style={{ fontSize: '0.85rem', fontWeight: 400, color: 'var(--text-muted)' }}>/ {quotaInfo.quota.rpmLimit}</span>
+                              </div>
+                              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Resets every 60s</div>
+                            </div>
+
+                            {/* Per Day */}
+                            <div style={{ padding: '0.85rem 1rem', background: 'var(--bg-secondary)', borderRadius: '10px', border: '1px solid var(--border)' }}>
+                              <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>Pending Per Day (RPD)</div>
+                              <div style={{ fontSize: '1.5rem', fontWeight: 800, margin: '0.15rem 0', fontFamily: 'Outfit', color: quotaInfo.quota.rpdPending > 0 ? 'var(--success)' : 'var(--accent)' }}>
+                                {quotaInfo.quota.rpdPending} <span style={{ fontSize: '0.85rem', fontWeight: 400, color: 'var(--text-muted)' }}>/ {quotaInfo.quota.rpdLimit}</span>
+                              </div>
+                              <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>Resets daily (UTC)</div>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+
+                      {/* Minimal Session Usage Summary */}
+                      <div style={{
+                        padding: '0.75rem 1rem', background: 'var(--bg-secondary)',
+                        borderRadius: '10px', border: '1px solid var(--border)',
+                        display: 'flex', justifyContent: 'space-around', alignItems: 'center', textAlign: 'center'
+                      }}>
+                        <div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>Total Calls</div>
+                          <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--primary)', fontFamily: 'Outfit' }}>{quotaInfo.usage.totalCalls}</div>
+                        </div>
+                        <div style={{ width: '1px', height: '24px', background: 'var(--border)' }}></div>
+                        <div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>Successful</div>
+                          <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--success)', fontFamily: 'Outfit' }}>{quotaInfo.usage.successCalls}</div>
+                        </div>
+                        <div style={{ width: '1px', height: '24px', background: 'var(--border)' }}></div>
+                        <div>
+                          <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)', fontWeight: 500 }}>Failed</div>
+                          <div style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--accent)', fontFamily: 'Outfit' }}>{quotaInfo.usage.failedCalls}</div>
+                        </div>
+                      </div>
+
+                    </div>
+                  )}
+
+                  {!quotaLoading && !quotaInfo && (
+                    <div style={{ textAlign: 'center', padding: '2rem 0', color: 'var(--text-muted)', fontSize: '0.9rem' }}>
+                      Click <strong>Refresh</strong> to check your quota status.
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
             <div className="modal-footer">
-              <button className="btn btn-secondary" onClick={() => setShowSettings(false)}>Cancel</button>
-              <button className="btn btn-primary" onClick={() => saveSettings(geminiKey)}>Save Settings</button>
+              <button className="btn btn-secondary" onClick={() => { setShowSettings(false); setSettingsTab('key'); setQuotaInfo(null); }}>Close</button>
+              {settingsTab === 'key' && (
+                <button
+                  className="btn btn-primary"
+                  onClick={() => saveSettings(geminiKey)}
+                  disabled={savingKey}
+                  style={{ minWidth: '120px' }}
+                >
+                  {savingKey ? <><RefreshCw size={14} style={{ animation: 'spin 1s linear infinite' }} /> Saving...</> : <><Save size={14} /> Save Key</>}
+                </button>
+              )}
             </div>
           </div>
         </div>
       )}
+
 
       {/* Modifiers / Choice options Config Modal */}
       {modifierItem && (
