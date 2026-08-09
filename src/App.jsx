@@ -627,7 +627,7 @@ export default function App() {
                 onClick={() => setEditorTab('preview')}
               >
                 <Eye size={14} style={{ marginRight: '6px', verticalAlign: 'middle' }} />
-                Customer View (QR)
+                Mobile View
               </button>
             </div>
 
