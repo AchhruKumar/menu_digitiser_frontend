@@ -3,7 +3,7 @@ import {
   Upload, Sparkles, Moon, Sun, Trash2, Edit3, Save,
   ExternalLink, Download, FileJson, FileSpreadsheet, Plus,
   ChevronRight, ChevronDown, Check, Info, ZoomIn, ZoomOut,
-  RefreshCw, Settings, Eye, ArrowLeft, ArrowUp, ArrowDown, HelpCircle, AlertTriangle
+  RefreshCw, Settings, Eye, ArrowLeft, ArrowUp, ArrowDown, HelpCircle, AlertTriangle, Menu, X
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -22,7 +22,27 @@ export default function App() {
   // Data State
   const [menus, setMenus] = useState([]);
   const [activeMenu, setActiveMenu] = useState(null);
-  const [editorTab, setEditorTab] = useState('edit'); // edit, customer-view
+  const [editorTab, setEditorTab] = useState(window.innerWidth <= 768 ? 'preview' : 'edit'); // edit, customer-view
+
+  // Mobile Hamburger Menu state & click outside handler
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mobileMenuRef = useRef(null);
+
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (mobileMenuRef.current && !mobileMenuRef.current.contains(event.target)) {
+        setMobileMenuOpen(false);
+      }
+    };
+    if (mobileMenuOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+      document.addEventListener('touchstart', handleClickOutside);
+    }
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('touchstart', handleClickOutside);
+    };
+  }, [mobileMenuOpen]);
 
   // Settings & Fallbacks
   const [geminiKey, setGeminiKey] = useState(localStorage.getItem('gemini_key') || '');
@@ -160,7 +180,8 @@ export default function App() {
         const fullMenu = await response.json();
         setActiveMenu(fullMenu);
         setCurrentView('editor');
-        setEditorTab('edit');
+        const isMobile = window.innerWidth <= 768;
+        setEditorTab(isMobile ? 'preview' : 'edit');
         fetchMenus();
 
         // Success celebration
@@ -196,7 +217,8 @@ export default function App() {
         const data = await res.json();
         setActiveMenu(data);
         setCurrentView('editor');
-        setEditorTab(targetTab);
+        const isMobile = window.innerWidth <= 768;
+        setEditorTab((isMobile && targetTab === 'edit') ? 'preview' : targetTab);
       } else {
         showToast('Failed to load menu details.', 'error');
       }
@@ -556,7 +578,7 @@ export default function App() {
                       className="menu-card-img"
                       style={{ backgroundImage: `url(${m.cover_image ? `${ASSET_BASE}${m.cover_image}` : 'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?w=500'})` }}
                     >
-                      <span className="menu-card-overlay">{m.currency || 'USD'}</span>
+                      <span className="menu-card-overlay">{m.currency || 'INR'}</span>
                     </div>
                     <div className="menu-card-content">
                       <h3 className="menu-card-title">{m.name}</h3>
@@ -582,7 +604,8 @@ export default function App() {
       ) : (
         /* WORKSPACE VIEW (EDITOR / SPLIT PANEL) */
         <main className="workspace">
-          <div className="workspace-header">
+          {/* Desktop Header */}
+          <div className="workspace-header desktop-only">
             <div className="workspace-title-group">
               <button className="btn btn-secondary" onClick={() => { setCurrentView('dashboard'); fetchMenus(); }}>
                 <ArrowLeft size={16} />
@@ -617,6 +640,76 @@ export default function App() {
                 <Save size={16} />
                 <span>Save Changes</span>
               </button>
+            </div>
+          </div>
+
+          {/* Mobile Header & Navigation */}
+          <div className="workspace-header mobile-only">
+            <div className="workspace-title-group">
+              <button className="btn btn-secondary" onClick={() => { setCurrentView('dashboard'); fetchMenus(); }}>
+                <ArrowLeft size={16} />
+                <span>Dashboard</span>
+              </button>
+            </div>
+
+            <div className="mobile-hamburger-wrapper" ref={mobileMenuRef}>
+              <button
+                className="btn btn-secondary btn-icon hamburger-btn"
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                aria-label="Toggle Menu"
+              >
+                {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
+              </button>
+
+              {mobileMenuOpen && (
+                <div className="mobile-dropdown-menu">
+                  {editorTab === 'edit' ? (
+                    <button
+                      className="mobile-dropdown-item"
+                      onClick={() => {
+                        setEditorTab('preview');
+                        setMobileMenuOpen(false);
+                      }}
+                    >
+                      <Eye size={18} />
+                      <span>Detail</span>
+                    </button>
+                  ) : (
+                    <button
+                      className="mobile-dropdown-item"
+                      onClick={() => {
+                        setEditorTab('edit');
+                        setMobileMenuOpen(false);
+                      }}
+                    >
+                      <Edit3 size={18} />
+                      <span>Editor</span>
+                    </button>
+                  )}
+
+                  <button
+                    className="mobile-dropdown-item"
+                    onClick={() => {
+                      setShowExportModal(true);
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    <Download size={18} />
+                    <span>Export</span>
+                  </button>
+
+                  <button
+                    className="mobile-dropdown-item primary-item"
+                    onClick={() => {
+                      handleSaveMenu();
+                      setMobileMenuOpen(false);
+                    }}
+                  >
+                    <Save size={18} />
+                    <span>Save Changes</span>
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -686,13 +779,13 @@ export default function App() {
                         <label>Currency</label>
                         <select
                           className="form-control"
-                          value={activeMenu?.currency || 'USD'}
+                          value={activeMenu?.currency || 'INR'}
                           onChange={(e) => handleMenuMetaChange('currency', e.target.value)}
                         >
+                          <option value="INR">INR (₹)</option>
                           <option value="USD">USD ($)</option>
                           <option value="EUR">EUR (€)</option>
                           <option value="GBP">GBP (£)</option>
-                          <option value="INR">INR (₹)</option>
                           <option value="CAD">CAD ($)</option>
                         </select>
                       </div>
@@ -796,7 +889,7 @@ export default function App() {
                             </div>
 
                             <div className="item-actions">
-                              <button
+                              {/* <button
                                 className="btn btn-secondary btn-icon"
                                 title="Modifiers & Choices"
                                 onClick={() => openModifiersModal(item, cat.id)}
@@ -808,7 +901,7 @@ export default function App() {
                               </button>
                               <button className="btn btn-secondary btn-icon" onClick={() => moveItem(cat.id, iIdx, 1)} disabled={iIdx === cat.items.length - 1}>
                                 <ArrowDown size={12} />
-                              </button>
+                              </button> */}
                               <button className="btn btn-secondary btn-icon" style={{ color: 'var(--accent)' }} onClick={() => deleteItem(cat.id, item.id)}>
                                 <Trash2 size={14} />
                               </button>
@@ -890,7 +983,7 @@ export default function App() {
                               <div className="customer-item-top">
                                 <h5 className="customer-item-name">{item.name}</h5>
                                 <span className="customer-item-price">
-                                  {activeMenu.currency === 'USD' ? '$' : activeMenu.currency === 'EUR' ? '€' : activeMenu.currency === 'GBP' ? '£' : activeMenu.currency === 'INR' ? '₹' : ''}
+                                  {activeMenu.currency === 'USD' ? '$' : activeMenu.currency === 'EUR' ? '€' : activeMenu.currency === 'GBP' ? '£' : '₹'}
                                   {item.price?.toFixed(2)}
                                 </span>
                               </div>
@@ -927,7 +1020,7 @@ export default function App() {
                 </div>
 
                 {/* QR Code and Live view info on the side */}
-                <div className="customer-qr-sidebar">
+                {/* <div className="customer-qr-sidebar">
                   <div className="glass-card" style={{ padding: '1.5rem', textAlign: 'center' }}>
                     <h3 style={{ fontFamily: 'Outfit', fontWeight: 700, marginBottom: '0.5rem' }}>Share QR Menu</h3>
                     <p style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginBottom: '1.5rem' }}>Customers can scan this QR code on their phone to access your interactive digital catalog.</p>
@@ -951,7 +1044,7 @@ export default function App() {
                       </a>
                     </div>
                   </div>
-                </div>
+                </div> */}
               </div>
             )}
           </div>
