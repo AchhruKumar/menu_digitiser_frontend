@@ -10,6 +10,43 @@ import confetti from 'canvas-confetti';
 const API_BASE = import.meta.env.VITE_API_BASE || 'http://localhost:5001/api';
 const ASSET_BASE = API_BASE.replace('/api', '');
 
+export const getCurrencySymbol = (currencyCode = 'INR') => {
+  if (!currencyCode) return '₹';
+  const code = String(currencyCode).toUpperCase();
+  const knownSymbols = {
+    INR: '₹',
+    USD: '$',
+    EUR: '€',
+    GBP: '£',
+    AED: 'AED',
+    CAD: 'C$',
+    AUD: 'A$',
+    JPY: '¥',
+    CNY: '¥',
+    SAR: '﷼',
+    SGD: 'S$',
+    NZD: '$',
+    BRL: 'R$',
+    RUB: '₽',
+    KRW: '₩',
+    MXN: '$',
+    ZAR: 'R'
+  };
+  if (knownSymbols[code]) return knownSymbols[code];
+  try {
+    const formatter = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: code,
+      currencyDisplay: 'narrowSymbol'
+    });
+    const parts = formatter.formatToParts(1);
+    const currencyPart = parts.find(p => p.type === 'currency');
+    return currencyPart ? currencyPart.value : code;
+  } catch (e) {
+    return code;
+  }
+};
+
 export default function App() {
   // Theme State
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
@@ -786,7 +823,13 @@ export default function App() {
                           <option value="USD">USD ($)</option>
                           <option value="EUR">EUR (€)</option>
                           <option value="GBP">GBP (£)</option>
-                          <option value="CAD">CAD ($)</option>
+                          <option value="AED">AED (د.إ)</option>
+                          <option value="CAD">CAD (C$)</option>
+                          <option value="AUD">AUD (A$)</option>
+                          <option value="JPY">JPY (¥)</option>
+                          <option value="CNY">CNY (¥)</option>
+                          <option value="SAR">SAR (﷼)</option>
+                          <option value="SGD">SGD (S$)</option>
                         </select>
                       </div>
                     </div>
@@ -878,7 +921,7 @@ export default function App() {
                             </div>
 
                             <div className="item-price-wrapper">
-                              <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)' }}>{activeMenu.currency}</span>
+                              <span style={{ fontSize: '0.9rem', color: 'var(--text-secondary)', fontWeight: 600 }}>{getCurrencySymbol(activeMenu?.currency)}</span>
                               <input
                                 type="number"
                                 step="0.01"
@@ -983,8 +1026,7 @@ export default function App() {
                               <div className="customer-item-top">
                                 <h5 className="customer-item-name">{item.name}</h5>
                                 <span className="customer-item-price">
-                                  {activeMenu.currency === 'USD' ? '$' : activeMenu.currency === 'EUR' ? '€' : activeMenu.currency === 'GBP' ? '£' : '₹'}
-                                  {item.price?.toFixed(2)}
+                                  {getCurrencySymbol(activeMenu?.currency)}{typeof item.price === 'number' ? item.price.toFixed(2) : parseFloat(item.price || 0).toFixed(2)}
                                 </span>
                               </div>
                               <p className="customer-item-desc">{item.description}</p>
@@ -1005,7 +1047,7 @@ export default function App() {
                                   <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginTop: '0.15rem' }}>
                                     {opt.choices?.map(c => (
                                       <span key={c.id}>
-                                        {c.name} {c.price_adjustment > 0 ? `(+$${c.price_adjustment})` : ''}
+                                        {c.name} {c.price_adjustment > 0 ? `(+${getCurrencySymbol(activeMenu?.currency)}${parseFloat(c.price_adjustment).toFixed(2)})` : ''}
                                       </span>
                                     ))}
                                   </div>
@@ -1390,7 +1432,7 @@ export default function App() {
                           }}
                         />
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.25rem' }}>
-                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>+</span>
+                          <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', fontWeight: 600 }}>+{getCurrencySymbol(activeMenu?.currency)}</span>
                           <input
                             type="number"
                             step="0.01"

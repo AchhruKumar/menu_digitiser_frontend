@@ -662,7 +662,7 @@ button, input, textarea, select {
 .item-price-wrapper {
   display: flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.15rem;
 }
 
 .item-price-input {
@@ -670,10 +670,10 @@ button, input, textarea, select {
   border: 1px solid transparent;
   background: transparent;
   color: var(--text-primary);
-  padding: 0.2rem 0.4rem;
+  padding: 0.2rem 0.2rem;
   border-radius: 4px;
-  width: 80px;
-  text-align: right;
+  width: 75px;
+  text-align: left;
   outline: none;
 }
 .item-price-input:focus {
