@@ -400,6 +400,14 @@ export default function App() {
   };
 
   const deleteItem = (catId, itemId) => {
+    const cat = activeMenu?.categories?.find(c => c.id === catId);
+    const item = cat?.items?.find(i => i.id === itemId);
+    const itemName = item?.name ? `"${item.name}"` : 'this item';
+
+    if (!confirm(`Are you sure you want to delete ${itemName}?`)) {
+      return;
+    }
+
     setActiveMenu(prev => {
       const updatedCategories = prev.categories.map(c => {
         if (c.id !== catId) return c;
